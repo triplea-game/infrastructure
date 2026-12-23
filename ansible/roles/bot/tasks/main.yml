@@ -109,7 +109,6 @@
     mode: "644"
     owner: root
     group: "{{ admin_group }}"
-  notify: Restart bots
 
 - name: Pull latest bot docker image
   become: true
@@ -132,4 +131,20 @@
     state: started
     enabled: true
     daemon_reload: true
+  with_items: "{{ bot_instances }}"
+
+# Applies a changed unit or image without dropping a live game: a bot with players
+# connected is skipped, and picks up the change when it exits at game end. Stops the
+# container, not the unit, because a docker upgrade leaves the old container running
+# (live-restore) outside its unit, where 'systemctl restart' cannot reach it.
+# systemd then starts the new container.
+- name: Restart idle bots
+  become: true
+  ansible.builtin.shell: |
+    set -e
+    players=$(ss -Htn state established 'sport = :{{ item.port }}')
+    [ -n "$players" ] || docker stop bot{{ item.number }}
+  register: bot_restart
+  changed_when: bot_restart.stdout != ''
+  failed_when: bot_restart.rc != 0 and 'No such container' not in bot_restart.stderr
   with_items: "{{ bot_instances }}"
