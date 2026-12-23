@@ -26,6 +26,7 @@ ExecStart=docker run \
    --env BOT_NAME=Bot_{{  bot_number }}%i_{{ bot_location }} \
    --env EXIT_ON_GAME_END=true \
    --env BOT_MAX_MEMORY={{ bot_max_memory }} \
+   --env JAVA_TOOL_OPTIONS=-XX:+ExitOnOutOfMemoryError \
    --env MAPS_FOLDER=/downloadedMaps \
    --env BOT_COMMENT="Official Host" \
    -v {{ bot_maps_folder }}:/downloadedMaps \

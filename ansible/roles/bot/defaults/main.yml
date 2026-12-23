@@ -13,10 +13,10 @@ bot_instances:
   - number: "03"
     port: "4003"
 
-# JVM heap per bot. Held to 128m so three bots' resident memory stays inside the
-# 1GB Nanode instead of overcommitting into swap; raise if the AI OOMs on large
-# late-game boards.
-bot_max_memory: "128m"
+# JVM heap per bot. Loading a long game's save needs far more heap than playing it:
+# a 3.6MB save fails at 128m and loads at 256m. Three bots at full heap exceed the
+# 1GB Nanode and spill into the swapfile.
+bot_max_memory: "256m"
 
 # Container cgroup cap per bot; above bot_max_memory (JVM heap) to leave room for
 # JVM non-heap, so a healthy bot runs but a runaway trips the container OOM.
