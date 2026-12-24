@@ -1,0 +1,7 @@
+---
+# nginx counts client, websocket and upstream connections against one per-worker
+# pool, and every lobby websocket holds two of them for as long as a player is
+# online; sized so the limits in 'lobby/nginx_conf', not the pool, shed load.
+nginx_worker_connections: 4096
+# Each proxied request holds two fds, and the unit's default soft limit is 1024.
+nginx_worker_rlimit_nofile: 8192

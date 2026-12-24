@@ -1,4 +1,16 @@
 ---
+# Roles later in the play (lobby/nginx_conf, support/nginx_conf) drop files into
+# the same config, so it is only complete once every role has run. Hence a
+# handler rather than a task, and 'listen' so that any role's Reload_nginx
+# notification triggers it. Handlers run in definition order: keep it first, so
+# a bad render fails the play while nginx still serves the previous config.
+- name: Validate_nginx
+  become: true
+  listen: Reload_nginx
+  ansible.builtin.command:
+    cmd: nginx -t
+  changed_when: false
+
 - name: Reload_nginx
   become: true
   ansible.builtin.service:

@@ -22,3 +22,5 @@
       target: pre-server-lobby.conf
     - src: server-lobby-2-7.conf
       target: server-lobby-2-7.conf
+    - src: lobby-proxy.conf
+      target: lobby-proxy.conf

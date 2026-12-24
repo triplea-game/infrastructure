@@ -1,0 +1,19 @@
+---
+# Per-client rate on POST /support/error-report, which opens a GitHub issue per
+# call. 1r/m is the slowest rate nginx accepts; 'burst' is how many requests
+# over the rate are still served before nginx answers 429. The game client
+# promises players 5 reports a day, and the busiest minute since 2019 had 5
+# from everyone together.
+support_report_rate: 1r/m
+support_report_burst: 5
+# The same, site-wide. Players file one or two a day and never more than 6 in
+# an hour. No faster than the per-client rate, so one client that keeps going
+# can't use up everyone else's burst.
+support_report_all_rate: 1r/m
+support_report_all_burst: 20
+# Per-client rate on everything else under /support and /oauth2. A page is two
+# requests (HTML, htmx), a login adds three and each admin edit is one; the game
+# client and bots fetch the map listing now and then. Generous because htmx
+# drops a 429 silently, so a throttled admin edit would just look ignored.
+support_client_rate: 5r/s
+support_client_burst: 40

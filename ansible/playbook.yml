@@ -75,6 +75,25 @@
         # Public half of the vaulted 'nodebb_private_key' the forums role
         # deploys to the forums host as its backup key.
         backup_target_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAE6Sr1ibMZnujm6Ndu+1ObSANq9iqzrPoq/L3DfaCRY forums-backup"
+  handlers:
+    # nginx reports a reload as successful even when it rejects the new config
+    # and keeps serving the old one (eg: a limit zone whose key changed), and
+    # 'nginx -t' doesn't catch that either. An accepted config always starts new
+    # workers. This is a play handler so that it runs after the roles' own.
+    - name: Verify_nginx_reloaded
+      become: true
+      listen: Reload_nginx
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: >-
+          set -o pipefail;
+          ps -o etimes=,args= --ppid "$(cat /run/nginx.pid)"
+          | grep -v 'shutting down' | sort -n | awk 'NR==1 {print $1}'
+      register: nginx_newest_worker_age
+      retries: 5
+      delay: 1
+      until: nginx_newest_worker_age.stdout | int(default=999) < 15
+      changed_when: false
 
 - name: Configure forums server
   hosts: forums

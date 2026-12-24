@@ -1,0 +1,36 @@
+---
+# Every rate and 'client_max_conn' below is per client: one IPv4 address, or one
+# IPv6 /64 ($edge_client in the nginx role). 'burst' is how many requests over
+# the rate are still served before nginx answers 429. The game client doesn't
+# retry an HTTP call that got a 429, so the calls it makes unattended need room.
+#
+# Login, create-account and forgot-password, counted together. A person sends
+# these by hand from a dialog, and a reconnect after a lobby restart reuses the
+# API key rather than logging in again; the burst covers mistyped passwords and
+# a few players behind one NAT.
+lobby_credentials_rate: 10r/m
+lobby_credentials_burst: 10
+# game-hosting-request, sent once per hosted game. A bot host starts 3 bots from
+# one IP and each bot restarts after every game. A 429 here kills the bot, and
+# systemd starts it again 15s later, so the rate covers all 3 crash-looping.
+lobby_hosting_rate: 12r/m
+lobby_hosting_burst: 10
+# Everything under /lobby, the above included. One hosted game sends a keep-alive
+# every 9s, plus an update per round and two to three calls per player joining or
+# leaving, so 10 hosts behind one NAT stay near 2r/s. The burst covers all of
+# them re-posting and re-fetching at once after a lobby restart. Keep it
+# generous: the client sends game updates from inside the running game, which
+# doesn't expect a 429.
+lobby_client_rate: 10r/s
+lobby_client_burst: 100
+# Websocket handshakes. A disconnected client retries every 5s for as long as the
+# lobby is down. The burst matches 'client_max_conn', so every client behind one
+# address can reconnect at once.
+lobby_socket_rate: 2r/s
+lobby_socket_burst: 30
+# Concurrent websockets, per client and site-wide. A player in the lobby holds
+# one, a hosted game another. The site-wide cap keeps sockets from using up
+# nginx's connection pool, which /support shares: each takes two of the nginx
+# role's 'nginx_worker_connections', so 1000 sockets use about half.
+lobby_socket_client_max_conn: 30
+lobby_socket_max_conn: 1000
