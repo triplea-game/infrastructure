@@ -5,3 +5,11 @@
 # Safety net only: the sources themselves are repaired in the system roles, so
 # this should stay dormant.
 apt_upgrade_nonfatal: true
+
+# fail2ban role. Crawlers keep asking for deleted topics; nginx holds one IP to
+# 2 pages/s, so only a crawl that is a quarter dead links reaches this.
+fail2ban_404_maxretry: 300
+# Opening a dozen ~250-image topics at once overruns the uploads rate limit and
+# draws 2,700 429s from an innocent reader. An upload scraper (seen at
+# ~2,400/min) still gets there in about 90 seconds.
+fail2ban_429_maxretry: 3000
