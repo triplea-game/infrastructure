@@ -36,6 +36,15 @@ services:
       retries: 3
       start_period: 60s
     restart: unless-stopped
+    # java runs as root, but needs no capability. A 'user' here would break
+    # startup: the image's jars are readable by root only.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Threads count as pids. The lobby starts one per websocket message per
+    # client, so a broadcast briefly needs as many threads as there are clients.
+    pids_limit: 4096
     logging:
       driver: journald
       options:
@@ -54,6 +63,21 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # The entrypoint starts as root, fixes up PGDATA, then switches to
+    # 'postgres': CHOWN and FOWNER for the fixup, DAC_OVERRIDE to enter the 0700
+    # data directory of an existing volume, SETUID and SETGID for the switch.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    # One process per connection: max_connections is 100, plus about 30 workers.
+    pids_limit: 256
     logging:
       driver: journald
       options:
@@ -67,6 +91,22 @@ services:
     volumes:
       - dkim_keys:/etc/opendkim/keys
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Startup reowns the spool and DKIM keys as root (CHOWN, FOWNER,
+    # DAC_OVERRIDE); postfix binds port 25 as root (NET_BIND_SERVICE), then runs
+    # its daemons and opendkim as their own users (SETUID, SETGID).
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    # Postfix allows up to 100 processes of each daemon.
+    pids_limit: 512
     logging:
       driver: journald
       options:

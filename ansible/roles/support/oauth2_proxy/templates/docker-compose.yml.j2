@@ -9,6 +9,14 @@ services:
     image: {{ oauth2_proxy_image }}
     network_mode: host
     restart: unless-stopped
+    # Already runs as the image's non-root user 65532, and sessions live in the
+    # cookie, so it writes nothing to disk.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
     env_file:
       - .env
     environment:

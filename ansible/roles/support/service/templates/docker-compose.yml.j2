@@ -34,6 +34,13 @@ services:
       retries: 3
       start_period: 60s
     restart: unless-stopped
+    # java runs as root, but needs no capability.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Threads count as pids; Quarkus alone may start 200 workers.
+    pids_limit: 1024
     logging:
       driver: journald
       options:
@@ -52,6 +59,21 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # The entrypoint starts as root, fixes up PGDATA, then switches to
+    # 'postgres': CHOWN and FOWNER for the fixup, DAC_OVERRIDE to enter the 0700
+    # data directory of an existing volume, SETUID and SETGID for the switch.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    # One process per connection: max_connections is 100, plus about 30 workers.
+    pids_limit: 256
     logging:
       driver: journald
       options:

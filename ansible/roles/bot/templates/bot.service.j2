@@ -14,12 +14,17 @@ Group=bot
 # container's cgroup limit and restarted alone (Restart=always) rather than the
 # host-wide OOM-killer wedging the whole 1GB host; --memory-swap lets it spill to
 # the swapfile before that.
+# --cap-drop ALL adds nothing back: the image already runs as its 'bot' user and the
+# bot port is above 1024. --pids-limit counts JVM threads.
 ExecStart=docker run \
    --rm \
    --stop-timeout=30 \
    --network host \
    --memory={{ bot_container_memory }} \
    --memory-swap={{ bot_container_memory_swap }} \
+   --security-opt no-new-privileges \
+   --cap-drop ALL \
+   --pids-limit 1024 \
    --pull missing \
    --env BOT_PORT_NUMBER=40%i \
    --env LOBBY_URI=https://prod.triplea-game.org \
