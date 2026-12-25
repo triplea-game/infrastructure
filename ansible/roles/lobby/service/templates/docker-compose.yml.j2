@@ -17,6 +17,8 @@ services:
       - SMTP_PORT=25
       - SEND_EMAILS_ENABLED=true
       - EMAIL_FROM=no-reply@{{ lobby_mail_domain }}
+      # Closes the lobby's /test-only route, which is open unless this is true.
+      - GAME_HOST_CONNECTIVITY_CHECK_ENABLED=true
     depends_on:
       postgres18:
         condition: service_healthy
