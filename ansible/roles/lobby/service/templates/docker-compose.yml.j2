@@ -36,8 +36,7 @@ services:
       retries: 3
       start_period: 60s
     restart: unless-stopped
-    # java runs as root, but needs no capability. A 'user' here would break
-    # startup: the image's jars are readable by root only.
+    # The image runs java as its own user, which needs no capability.
     security_opt:
       - no-new-privileges:true
     cap_drop:
