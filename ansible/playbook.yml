@@ -53,6 +53,9 @@
   tags: lobby
   roles:
     - { name: nginx, tags: nginx }
+    # Jails on nginx's access log, so it follows nginx on each web host: a jail
+    # whose log is missing fails. Never on support, whose only 443 client is lobby.
+    - { name: fail2ban, tags: fail2ban }
     - lobby/nginx_conf
     # oauth2-proxy is deployed on the lobby host (next to nginx, on loopback) so
     # the /support auth subrequest is local; bring it up before nginx routes to it.
@@ -78,6 +81,7 @@
   tags: forums
   roles:
     - forums
+    - { name: fail2ban, tags: fail2ban }
 
 - name: Configure marti dice server
   hosts: marti
@@ -85,5 +89,6 @@
   roles:
     # note: this marti/nginx_conf is not like the lobby or support server, it's a full standalone NGINX config
     - marti/nginx_conf
+    - { name: fail2ban, tags: fail2ban }
     - marti/service
     - marti/db_backup

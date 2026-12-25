@@ -1,0 +1,33 @@
+---
+# A client is banned once it draws this many responses of one status within
+# 'fail2ban_findtime'.
+fail2ban_findtime: 10m
+# A hosted game sends a keep-alive every 9s whatever the answer, so one with a
+# stale API key draws 67 401s per window forever, as does a banned player's; the
+# limit leaves room for eight of them behind one NAT.
+fail2ban_401_maxretry: 600
+# A browser or game client asks for a handful of missing paths; a scanner tries
+# hundreds.
+fail2ban_404_maxretry: 100
+# nginx already refuses these cheaply, so only sustained hammering earns a ban.
+# Same size as the 401 limit: a rate-limited keep-alive doesn't back off either.
+fail2ban_429_maxretry: 600
+
+fail2ban_nginx_maxretry:
+  401: "{{ fail2ban_401_maxretry }}"
+  404: "{{ fail2ban_404_maxretry }}"
+  429: "{{ fail2ban_429_maxretry }}"
+
+# First ban; each repeat doubles it, up to the maximum.
+fail2ban_bantime: 10m
+fail2ban_bantime_max: 1d
+
+# Every fleet host's public IPv4 and IPv6, never banned: the bots call the lobby.
+# Inventory variables, not facts, so '--limit' and unreachable hosts don't matter.
+# Linode reports IPv6 as 'addr/128'; it isn't widened to the /64, which Linode
+# shares between customers.
+fail2ban_fleet_ips: >-
+  {{ (groups['all'] | map('extract', hostvars, 'ansible_host') | select('defined') | list
+      + groups['all'] | map('extract', hostvars, 'ipv6') | select('defined')
+        | map('split', '/') | map('first') | list)
+     | select | sort }}

@@ -78,6 +78,10 @@ Default-deny, per-role opens.
   `roles/support/public_nginx` opens 80 (ACME) and 443 (scoped to lobby's public
   IP); `roles/support/service` no longer opens anything — it only removes the old
   private-IP 8010 rules.
+- `roles/fail2ban` bans clients that pile up 401s, 404s or 429s on the lobby,
+  marti and forums hosts. The bans live in their own nftables table, checked
+  before ufw, so `ufw status` doesn't show them; see that role's README to list
+  or lift one. Support gets no jail: its 443 only ever sees lobby's IP.
 
 **The Docker subtlety** (now historical, but it shaped the design). ufw does
 *not* see Docker-published ports. Docker publishes a port by DNAT'ing it into its

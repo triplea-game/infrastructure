@@ -1,0 +1,7 @@
+---
+# Reload, not restart: it keeps the bans already in force.
+- name: Reload_fail2ban
+  become: true
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: reloaded

@@ -1,0 +1,30 @@
+# Managed by Ansible (fail2ban role) - do not edit on the host.
+#
+# Set per jail, not in [DEFAULT], so the distro's sshd jail keeps its own settings.
+# - backend: Ubuntu 24.04 defaults to the systemd journal, which never sees this log.
+# - banaction: a table of its own, hooked ahead of ufw's, so a ban beats ufw's
+#   'allow 443', covers IPv4 and IPv6, and leaves ufw's rule order (the ssh limit)
+#   alone.
+# - maxmatches: defaults to maxretry, which would hold that many log lines in
+#   memory per client.
+{% for status, maxretry in fail2ban_nginx_maxretry.items() %}
+
+[nginx-{{ status }}]
+enabled = true
+filter = nginx-status[status={{ status }}]
+{% if status == 404 %}
+# A forum topic can hold ~250 images; if they go missing, reading it is not a scan.
+ignoreregex = "\S+ /assets/uploads/
+{% endif %}
+logpath = /var/log/nginx/access.log
+backend = auto
+port = http,https
+banaction = nftables
+ignoreip = 127.0.0.0/8 ::1 {{ fail2ban_fleet_ips | join(' ') }}
+findtime = {{ fail2ban_findtime }}
+maxretry = {{ maxretry }}
+maxmatches = 1
+bantime = {{ fail2ban_bantime }}
+bantime.increment = true
+bantime.maxtime = {{ fail2ban_bantime_max }}
+{% endfor %}

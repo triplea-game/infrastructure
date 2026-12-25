@@ -1,0 +1,42 @@
+---
+# system/apt_packages installs fail2ban itself. The jails ban through 'nft',
+# which older Ubuntu releases don't pull in with it.
+- name: Install nftables
+  become: true
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Deploy the nginx status filter
+  become: true
+  notify: Reload_fail2ban
+  ansible.builtin.copy:
+    src: nginx-status.conf
+    dest: /etc/fail2ban/filter.d/nginx-status.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy the nginx jails
+  become: true
+  notify: Reload_fail2ban
+  ansible.builtin.template:
+    src: jail-nginx.conf.j2
+    dest: /etc/fail2ban/jail.d/triplea-nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# Guards the reload: a bad config, or a missing access log, fails the play here
+# and the handler never fires, leaving the running jails (sshd's too) as they are.
+- name: Validate the merged fail2ban config
+  become: true
+  changed_when: false
+  ansible.builtin.command: fail2ban-client -t
+
+- name: Ensure fail2ban is started and enabled
+  become: true
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: started
+    enabled: true
