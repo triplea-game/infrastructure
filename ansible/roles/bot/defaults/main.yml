@@ -30,3 +30,23 @@ bot_container_memory_swap: "1024m"
 bot_swapfile_size: "2G"
 bot_swapfile_path: "/swapfile"
 bot_swappiness: 20
+
+# Limits on each game port, per client: one IPv4 address, or one IPv6 /64. A
+# connection that hasn't logged in can make a bot reserve up to 10MB of
+# 'bot_max_memory', and the bot exits when that runs out. There is no cap on a
+# port's total: a few addresses could fill it and keep every player out.
+#
+# Connections open at once. A player holds one per game, observers included, and
+# rejoins by hand, so this fits four players behind one NAT whose router just
+# restarted, each with a dead connection the bot hasn't noticed yet.
+bot_max_connections_per_client: 8
+# New connections. Every join attempt is one; the burst lets a full household
+# rejoin at once.
+bot_new_connections_per_minute: 20
+bot_new_connections_burst: 10
+# The lobby connects back to a bot that posts its game, and a bot whose check
+# fails at startup exits. Those checks fit the limits, but anyone can post games
+# that aim the lobby at a bot and use them up.
+bot_connection_limit_exempt_ips: >-
+  {{ [hostvars[groups['lobby'][0]].ansible_host,
+      hostvars[groups['lobby'][0]].ipv6 | default('') | split('/') | first] | select }}

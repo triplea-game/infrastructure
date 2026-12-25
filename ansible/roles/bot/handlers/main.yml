@@ -1,0 +1,7 @@
+---
+- name: Reload_bot_connection_limits
+  become: true
+  when: not (ansible_check_mode and bot_connection_limits_unit.changed)
+  ansible.builtin.systemd_service:
+    name: bot-connection-limits
+    state: reloaded

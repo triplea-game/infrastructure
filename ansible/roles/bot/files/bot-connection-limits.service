@@ -1,0 +1,15 @@
+# Managed by Ansible (bot role) - do not edit on the host.
+[Unit]
+Description=Per-client connection limits on the bots' game ports
+# In place before docker can start a bot at boot.
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/bot-connection-limits.nft
+ExecReload=/usr/sbin/nft -f /etc/bot-connection-limits.nft
+ExecStop=/usr/sbin/nft delete table inet bot_connection_limits
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,39 @@
+---
+- name: Install nftables
+  become: true
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Deploy the connection limits
+  become: true
+  notify: Reload_bot_connection_limits
+  ansible.builtin.template:
+    src: bot-connection-limits.nft.j2
+    dest: /etc/bot-connection-limits.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+
+- name: Deploy the unit that loads the connection limits at boot
+  become: true
+  register: bot_connection_limits_unit
+  ansible.builtin.copy:
+    src: bot-connection-limits.service
+    dest: /etc/systemd/system/bot-connection-limits.service
+    owner: root
+    group: root
+    mode: "0644"
+
+# The first run loads the limits here; the handler loads later changes to them.
+# Both skip a '--check' run on a host that doesn't have the unit yet, which would
+# fail to find it.
+- name: Load the connection limits, now and at boot
+  become: true
+  when: not (ansible_check_mode and bot_connection_limits_unit.changed)
+  ansible.builtin.systemd_service:
+    name: bot-connection-limits
+    state: started
+    enabled: true
+    daemon_reload: true

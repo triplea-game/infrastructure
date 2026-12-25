@@ -116,6 +116,10 @@
   register: docker_pull_result
   changed_when: "'Status: Downloaded newer image' in docker_pull_result.stdout"
 
+# Before the ports open, so a new host never serves them without limits.
+- name: Limit connections to the game ports
+  ansible.builtin.import_tasks: connection_limits.yml
+
 - name: Allow ports
   become: true
   community.general.ufw:

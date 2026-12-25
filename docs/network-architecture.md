@@ -26,7 +26,7 @@ single door.
 | Marti (dice) | `dice.triplea-game.org` | standalone nginx on the marti box (`roles/marti/nginx_conf`, Certbot) | dice-server-js, `127.0.0.1:7654` | ufw 80/443 |
 | Forums | `forums.triplea-game.org` | nginx on the forums box (`roles/forums`, Certbot, HSTS, login rate-limit) | NodeBB, `127.0.0.1:4567` | ufw 80/443 |
 | oauth2-proxy | `prod.triplea-game.org/oauth2/*` (internal) | lobby's nginx | oauth2-proxy on the lobby box, `127.0.0.1:4180` | none — binds loopback, no rule |
-| Bots | none (no HTTP front) | — | bot containers on ports 4001–4003 | ufw allow 4001–4003 (`roles/bot`) |
+| Bots | none (no HTTP front) | — | bot containers on ports 4001–4003 | ufw allow 4001–4003, limited per client (`roles/bot`) |
 
 ## DNS
 
@@ -82,6 +82,9 @@ Default-deny, per-role opens.
   marti and forums hosts. The bans live in their own nftables table, checked
   before ufw, so `ufw status` doesn't show them; see that role's README to list
   or lift one. Support gets no jail: its 443 only ever sees lobby's IP.
+- `roles/bot` limits how many connections each client can hold and open on the
+  game ports. Like the bans, the limits live in their own nftables table, checked
+  before ufw, so `ufw status` doesn't show them; see that role's README.
 
 **The Docker subtlety** (now historical, but it shaped the design). ufw does
 *not* see Docker-published ports. Docker publishes a port by DNAT'ing it into its

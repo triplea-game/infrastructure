@@ -1,0 +1,62 @@
+# Managed by Ansible (bot role) - do not edit on the host.
+#
+# Limits connections to the bots' game ports, per client: one IPv4 address, or
+# one IPv6 /64. The limits and their reasons are in the role's defaults/main.yml.
+#
+# A table of its own, checked just before ufw's, so 'ufw reload' and docker leave
+# it alone and ufw's rule order (the ssh limit) stays as it is.
+
+# Replaces the table in one transaction: a load that fails changes nothing.
+table inet bot_connection_limits
+delete table inet bot_connection_limits
+
+table inet bot_connection_limits {
+    # A full set stops limiting new clients rather than refusing them, so 'size'
+    # bounds memory without giving a flood of addresses a way to lock players out.
+    set rate_ipv4 {
+        type ipv4_addr . inet_service
+        size 8192
+        flags dynamic,timeout
+        timeout 5m
+    }
+    set rate_ipv6 {
+        type ipv6_addr . inet_service
+        size 8192
+        flags dynamic,timeout
+        timeout 5m
+    }
+    set open_ipv4 {
+        type ipv4_addr . inet_service
+        size 8192
+        flags dynamic
+    }
+    set open_ipv6 {
+        type ipv6_addr . inet_service
+        size 8192
+        flags dynamic
+    }
+
+    chain input {
+        type filter hook input priority filter - 1; policy accept;
+
+        # Only a connection's opening packet is ever checked, so loading these
+        # rules can't cut a game in progress.
+        tcp dport { {{ bot_instances | map(attribute='port') | join(', ') }} } tcp flags syn / fin,syn,rst,ack jump limit_client
+    }
+
+    chain limit_client {
+        iif lo return
+{% for ip in bot_connection_limit_exempt_ips %}
+        {{ 'ip6' if ':' in ip else 'ip' }} saddr {{ ip }} return
+{% endfor %}
+
+        # Dropped, not refused: the client's TCP retries, and gets in once under
+        # the rate.
+        update @rate_ipv4 { ip saddr . tcp dport limit rate over {{ bot_new_connections_per_minute }}/minute burst {{ bot_new_connections_burst }} packets } counter drop
+        update @rate_ipv6 { ip6 saddr & ffff:ffff:ffff:ffff:: . tcp dport limit rate over {{ bot_new_connections_per_minute }}/minute burst {{ bot_new_connections_burst }} packets } counter drop
+
+        # Refused, so the player sees an error at once instead of a 10s hang.
+        add @open_ipv4 { ip saddr . tcp dport ct count over {{ bot_max_connections_per_client }} } counter reject with tcp reset
+        add @open_ipv6 { ip6 saddr & ffff:ffff:ffff:ffff:: . tcp dport ct count over {{ bot_max_connections_per_client }} } counter reject with tcp reset
+    }
+}
