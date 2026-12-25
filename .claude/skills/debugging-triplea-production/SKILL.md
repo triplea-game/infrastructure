@@ -52,11 +52,25 @@ a Linode PAT — the inventory reads `LINODE_TOKEN`. See the runbook for the det
 ```
 
 Flags (all optional; the wrapper rejects anything else): `--since`, `--until`,
-`--lines` (default 500, max 5000), `--grep` (fixed-string), `--priority`. Every
-target now reads the host journal (the docker-compose services log to journald
-under a stable tag), so `--since` / `--until` take `"2 hours ago"` or ISO
-timestamps — not docker's `2h` / RFC3339 — and `--priority` applies to all
-targets. See the runbook for targets and the full workflow.
+`--lines` (default 500, max 5000), `--grep` (fixed-string), `--priority`. Without
+an `--nginx` flag every target reads the host journal (the docker-compose
+services log to journald under a stable tag), so `--since` / `--until` take
+`"2 hours ago"` or ISO timestamps — not docker's `2h` / RFC3339 — and
+`--priority` applies to all targets. See the runbook for targets and the full
+workflow.
+
+nginx access logs (`lobby`, `marti`, `forums`, `support`; not bots):
+
+```
+./pull-logs.sh forums <forums-ip> --nginx-summary --rotated
+./pull-logs.sh forums <forums-ip> --nginx --lines 200 --grep '" 429 '
+```
+
+`--nginx-summary` returns only counts per client (masked) and path group: use it
+for sizing rate limits or fail2ban. `--nginx` returns raw lines, with full client
+IPs. `--rotated` reads `access.log.1` (normally yesterday) instead. The time and
+priority flags are rejected with both; the summary also rejects `--lines` and
+`--grep`.
 
 ## Service status (bots)
 
