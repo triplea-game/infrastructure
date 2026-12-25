@@ -11,9 +11,10 @@ You diagnose live issues by **reading logs only**, and only through the wrapper
 `pull-logs.sh`. This is not merely a convention:
 
 - The hard safety gate is the **`read-only` server account** the wrapper connects
-  as. That account can do nothing but read logs — it reads the host journal via
-  its `adm`/`systemd-journal` group membership, and holds no sudo at all. Even a
-  mistake cannot mutate a server, because the account has no capability to.
+  as. That account can do nothing but read logs — it reads the host journal and
+  the nginx access logs via its `adm`/`systemd-journal` group membership,
+  and holds no sudo at all. Even a mistake cannot mutate a server, because the
+  account has no capability to.
 - The wrapper is the sanctioned, ergonomic interface to that account. It builds
   every remote command itself and accepts only a fixed set of parameters; you
   supply nothing free-form.
@@ -53,9 +54,11 @@ starting rather than guessing an address.
 
 ## Targets and where their logs live
 
-Every target reads the host journal. The docker-compose services log to journald
-under a stable syslog tag (set in their compose files), so their history survives
-container recreation — a redeploy or restart no longer discards it.
+Every target reads the host journal, unless an `--nginx` flag asks for the
+[nginx access log](#nginx-access-logs) instead. The docker-compose services
+log to journald under a stable syslog tag (set in their compose files), so their
+history survives container recreation — a redeploy or restart no longer discards
+it.
 
 | Target | Log source the wrapper reads |
 |---|---|
@@ -91,11 +94,40 @@ Flags (all optional; the wrapper rejects anything not on this list):
 | `--lines <N>` | Cap on lines (default 500, hard max 5000). |
 | `--grep <pattern>` | Server-side fixed-string filter (safely quoted). |
 | `--priority <p>` | Minimum severity (applies to every target). |
+| `--nginx`, `--nginx-summary`, `--rotated` | Read the nginx access log; see below. |
 
-Every target reads the host journal, so `--since` / `--until` take `"2 hours
-ago"` or ISO timestamps for all of them (journald syntax, not docker's `2h` /
-`10m` / RFC3339). There is intentionally no `--follow`, no free-form passthrough,
-and no way to change a target's selector.
+Journal reads take `--since` / `--until` as `"2 hours ago"` or ISO timestamps for
+every target (journald syntax, not docker's `2h` / `10m` / RFC3339). There
+is intentionally no `--follow`, no free-form passthrough, and no way to change a
+target's selector.
+
+### nginx access logs
+
+`lobby`, `marti`, `forums` and `support` can read `/var/log/nginx/access.log`:
+
+```
+./pull-logs.sh forums <forums-ip> --nginx-summary --rotated
+./pull-logs.sh forums <forums-ip> --nginx --lines 200 --grep '" 429 '
+```
+
+- `--nginx-summary` counts on the server and returns only aggregates. For each
+  path group it lists the 10 clients with the highest per-minute peak and the 10
+  with the most 401/404/429s in 10 minutes, with their totals and peaks. Use it to
+  size nginx limits and fail2ban thresholds. IPv6 clients are counted per /64, and
+  addresses are masked, so several rows can look alike.
+- `--nginx` returns raw lines, capped by `--lines`; `--grep` searches only within
+  those lines. They hold full client IPs, so the PII rules above apply.
+- `--rotated` reads `access.log.1` instead: normally the previous day, where
+  `access.log` starts at the last rotation.
+
+A log file has no time or severity index, so `--since`, `--until` and
+`--priority` are rejected. The summary also rejects `--lines` and `--grep`: it
+always reads the last 500,000 lines and prints the time range they cover. It is
+limited to 60 seconds and 256 MB; past either it fails with
+no counts at all, never partial ones.
+
+Support's firewall admits only lobby on 443, so its log shows one client: size
+`/support` limits from lobby's log.
 
 ## Resolving the server address
 
@@ -183,6 +215,7 @@ own sudoers grant — a separate, deliberate change.
 The wrapper is only the ergonomic interface; the real gate is the `read-only`
 account. If the script itself is missing or broken, you can still read logs by
 connecting **as the `read-only` account** and running the same read-only command
-it would — `journalctl` against the target's tag or unit (see the targets table)
-— but never as a privileged account, and never a mutating command. Do not "fix"
-`pull-logs.sh` mid-investigation; repairing it is a separate, reviewed task.
+it would — `journalctl` against the target's tag or unit (see the targets table),
+or `tail -n` on the nginx access log — but never as a
+privileged account, and never a mutating command. Do not "fix" `pull-logs.sh`
+mid-investigation; repairing it is a separate, reviewed task.
