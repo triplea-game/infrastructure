@@ -91,6 +91,8 @@ services:
       - DKIM_AUTOGENERATE=yes
     volumes:
       - dkim_keys:/etc/opendkim/keys
+      # Mail waiting to be retried; a restart would lose it otherwise.
+      - mail_queue:/var/spool/postfix
     # The image's own check: EHLO on the submission port plus the DKIM milter
     # socket. Its Dockerfile declares it, but the published image carries no
     # healthcheck metadata, so 'service_healthy' needs it spelled out here.
@@ -124,3 +126,4 @@ services:
 volumes:
   pgdata:
   dkim_keys:
+  mail_queue:

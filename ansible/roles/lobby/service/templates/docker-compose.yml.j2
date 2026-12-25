@@ -90,6 +90,8 @@ services:
       - DKIM_AUTOGENERATE=yes
     volumes:
       - dkim_keys:/etc/opendkim/keys
+      # Mail waiting to be retried; a restart would lose it otherwise.
+      - mail_queue:/var/spool/postfix
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -114,3 +116,4 @@ services:
 volumes:
   pgdata:
   dkim_keys:
+  mail_queue:
